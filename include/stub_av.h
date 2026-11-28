@@ -49,7 +49,7 @@ static const char STUB_POLY_DEMO_BLOCKS[] =
 "    _ZERO edi\n"
 "%POLYBLOCK_END\n";
 
-static const char STUB_AV_DETECT_LDE[] =
+static const char STUB_AV_DETECT_LDE[] = // BUGGED DO NOT DETETECT FORBIDDEN
 "_start:\n"
 "sub rsp, 4416\n"
 
@@ -697,7 +697,6 @@ static const char STUB_AV_DATA[] =
     ".string 42 \"hypervfcopyd\"\n"
     ".string 42 \"xenstored\"\n"
     ".string 42 \"xenconsoled\"\n"
-            ".string 42 \"systemd\"\n"
     ".db 0\n"
 "proc_path:\n"
     ".string \"/proc\"\n"
