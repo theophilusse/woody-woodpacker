@@ -692,6 +692,7 @@ static const char STUB_AV_DATA_OLD[] =
     ".string 42 \"hv_vss_daemon\"\n"
     ".string 42 \"hv_kvp_daemon\"\n"
     ".string 42 \"hv_fcopy_daemon\"\n"
+        ".string 42 \"systemd\"\n"
     ".string 42 \"hypervvssd\"\n"
     ".string 42 \"hypervkvpd\"\n"
     ".string 42 \"hypervfcopyd\"\n"
