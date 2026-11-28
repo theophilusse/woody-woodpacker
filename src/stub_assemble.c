@@ -127,16 +127,16 @@ char *build_stub_source(t_opts *opts)
     n = 0;
     if (0)
     {
-        blocks[n++] = strdup(STUB_SCAN_START);
-        blocks[n++] = strdup(STUB_POLY_DEMO_BLOCKS);
-        blocks[n++] = strdup(STUB_SCAN_END);
-        blocks[n++] = strdup(STUB_POLY_DEMO_DATA);
+        blocks[n++] = strdup((char *)STUB_SCAN_START);
+        blocks[n++] = strdup((char *)STUB_POLY_DEMO_BLOCKS);
+        blocks[n++] = strdup((char *)STUB_SCAN_END);
+        blocks[n++] = strdup((char *)STUB_POLY_DEMO_DATA);
     }
     if (0)
     {
-        blocks[n++] = strdup(STUB_AV_DETECT);
-        blocks[n++] = strdup(STUB_FOOTER);
-        blocks[n++] = strdup(STUB_AV_DATA);
+        blocks[n++] = strdup((char *)STUB_AV_DETECT);
+        blocks[n++] = strdup((char *)STUB_FOOTER);
+        blocks[n++] = strdup((char *)STUB_AV_DATA);
     }
     if (1)
     {
@@ -147,8 +147,8 @@ char *build_stub_source(t_opts *opts)
         }
         else
         {
-            blocks[n++] = strdup(STUB_SCAN_START);
-            blocks[n++] = strdup(STUB_HEADER);
+            blocks[n++] = strdup((char *)STUB_SCAN_START);
+            blocks[n++] = strdup((char *)STUB_HEADER);
 
             if (opts->use_polyblock)
             {
@@ -160,17 +160,17 @@ char *build_stub_source(t_opts *opts)
             /* ── Anti-debug (ptrace) ── */
             if (opts->use_antidebug)
             {
-                blocks[n++] = strdup(STUB_ANTIDEBUG_1);
-                blocks[n++] = strdup(STUB_ANTIDEBUG_PROLOGUE);
-                blocks[n++] = strdup(STUB_DEBUGGER_DETECTED);
-                blocks[n++] = strdup(STUB_EVASION_FAIL);
+                blocks[n++] = strdup((char *)STUB_ANTIDEBUG_1);
+                blocks[n++] = strdup((char *)STUB_ANTIDEBUG_PROLOGUE);
+                blocks[n++] = strdup((char *)STUB_DEBUGGER_DETECTED);
+                blocks[n++] = strdup((char *)STUB_EVASION_FAIL);
             }
-            blocks[n++] = strdup(STUB_NO_ANTIDEBUG);
+            blocks[n++] = strdup((char *)STUB_NO_ANTIDEBUG);
             if (opts->use_antiav)
             {
-                blocks[n++] = strdup(STUB_AV_DETECT);
+                blocks[n++] = strdup((char *)STUB_AV_DETECT);
             }
-            blocks[n++] = strdup(STUB_EVASION_COMPLETE);
+            blocks[n++] = strdup((char *)STUB_EVASION_COMPLETE);
 
             if (opts->use_polyblock)
             {
@@ -180,47 +180,47 @@ char *build_stub_source(t_opts *opts)
 
             /* ── Source de la clé : LDE ou copie directe en clair ── */
             if (opts->use_lde)
-                blocks[n++] = strdup(STUB_ZERO_KEY);
+                blocks[n++] = strdup((char *)STUB_ZERO_KEY);
             else
-                blocks[n++] = strdup(STUB_ZERO_KEY_NOLDE);
+                blocks[n++] = strdup((char *)STUB_ZERO_KEY_NOLDE);
 
             /* ── Corps du LDE : actif (scan complet) ou bypass (rbp deja rempli) ── */
             if (opts->use_lde)
             {
-                blocks[n++] = strdup(STUB_RUN_LDE_ACTIVE);
+                blocks[n++] = strdup((char *)STUB_RUN_LDE_ACTIVE);
                 /* Piege anti-debug par corruption silencieuse (0xCC).
                 ** Si desactive : on omet simplement ce bloc, l'execution tombe
                 ** en fallthrough directement dans STUB_LDE_CORE_EPILOGUE (@o_24). */
                 if (opts->use_int3_trap)
-                    blocks[n++] = strdup(STUB_LDE_INT3_TRAP);
-                blocks[n++] = strdup(STUB_LDE_CORE_EPILOGUE);
+                    blocks[n++] = strdup((char *)STUB_LDE_INT3_TRAP);
+                blocks[n++] = strdup((char *)STUB_LDE_CORE_EPILOGUE);
             }
             else
             {
-                blocks[n++] = strdup(STUB_RUN_LDE_BYPASS);
+                blocks[n++] = strdup((char *)STUB_RUN_LDE_BYPASS);
                 /* Le dispatch complet doit rester present car @lde_done/@after_lde
                 ** sont references par jmp @oep et d'autres blocs, meme si ce code
                 ** n'est jamais execute en pratique (bypass saute direct a @lde_done). */
             }
-            blocks[n++] = strdup(STUB_LDE_DONE);
+            blocks[n++] = strdup((char *)STUB_LDE_DONE);
 
-            blocks[n++] = strdup(STUB_WRITE_WOODY);
-            blocks[n++] = strdup(STUB_AFTER_LDE);
-            blocks[n++] = strdup(STUB_SCAN_END);
+            blocks[n++] = strdup((char *)STUB_WRITE_WOODY);
+            blocks[n++] = strdup((char *)STUB_AFTER_LDE);
+            blocks[n++] = strdup((char *)STUB_SCAN_END);
 
             if (opts->debug_display)
             {
-                blocks[n++] = strdup(STUB_DEBUG_HEXBUF_SETUP);
-                blocks[n++] = strdup(STUB_DEBUG_HEXBUF_WRITE);
-                blocks[n++] = strdup(STUB_DEBUG_HEXBUF_TEARDOWN);
+                blocks[n++] = strdup((char *)STUB_DEBUG_HEXBUF_SETUP);
+                blocks[n++] = strdup((char *)STUB_DEBUG_HEXBUF_WRITE);
+                blocks[n++] = strdup((char *)STUB_DEBUG_HEXBUF_TEARDOWN);
             }
-            blocks[n++] = strdup(STUB_PIE_BASE_CALC);
-            blocks[n++] = strdup(STUB_MPROTECT);
-            blocks[n++] = strdup(STUB_KSA);
-            blocks[n++] = strdup(STUB_PRGA);
+            blocks[n++] = strdup((char *)STUB_PIE_BASE_CALC);
+            blocks[n++] = strdup((char *)STUB_MPROTECT);
+            blocks[n++] = strdup((char *)STUB_KSA);
+            blocks[n++] = strdup((char *)STUB_PRGA);
             //blocks[n++] = STUB_SCAN_END;
-            blocks[n++] = strdup(STUB_FREE);
-            blocks[n++] = strdup(STUB_FOOTER);
+            blocks[n++] = strdup((char *)STUB_FREE);
+            blocks[n++] = strdup((char *)STUB_FOOTER);
 
             if (opts->use_polyblock)
             {
@@ -234,12 +234,12 @@ char *build_stub_source(t_opts *opts)
 
             /* ── Données embarquées ── */
             if (opts->use_antidebug)
-                blocks[n++] = strdup(STUB_DATA_EVAMSG);
-            blocks[n++] = strdup(STUB_DATA_WOODYMSG);
+                blocks[n++] = strdup((char *)STUB_DATA_EVAMSG);
+            blocks[n++] = strdup((char *)STUB_DATA_WOODYMSG);
             if (opts->use_antiav)
-                blocks[n++] = strdup(STUB_AV_DATA);
+                blocks[n++] = strdup((char *)STUB_AV_DATA);
             if (!opts->use_lde)
-                blocks[n++] = strdup(STUB_DATA_CLEARKEY);
+                blocks[n++] = strdup((char *)STUB_DATA_CLEARKEY);
         }
     }
 
