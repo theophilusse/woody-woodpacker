@@ -42,6 +42,7 @@ static char	*src_load(const char *path)
     return (raw);
 }
 
+/*
 static char *strdup(const char *src)
 {
     size_t len = strlen(src);
@@ -52,6 +53,7 @@ static char *strdup(const char *src)
     memcpy(dest, src, len + 1);
     return (dest);
 }
+*/
 
 static char *emit_polyblock_start(char *label)
 {
@@ -154,7 +156,8 @@ char *build_stub_source(t_opts *opts)
             if (opts->use_polyblock)
             {
                 blocks[n++] = emit_polyblock_start("main_polyblock");
-                blocks[n++] = emit_polyblock_plaintext("_JUNK 512", 0); // main_polyblock
+                blocks[n++] = emit_polyblock_plaintext(0); // main_polyblock
+                blocks[n++] = strdup("_JUNK 512\n");
                 blocks[n++] = emit_polyblock_ciphertext(0); // main_polyblock
             }
 
@@ -226,7 +229,7 @@ char *build_stub_source(t_opts *opts)
             if (opts->use_polyblock)
             {
                 blocks[n++] = emit_polyblock_plaintext(0); // second_polyblock
-                blocks[n++] = strdup("_JUNK 512");
+                blocks[n++] = strdup("_JUNK 512\n");
                 blocks[n++] = emit_polyblock_end(); // End second_polyblock
                 blocks[n++] = emit_polyblock_decrypt("second_polyblock", 0);
                 blocks[n++] = emit_polyblock_end(); // End main_polyblock
