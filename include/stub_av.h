@@ -49,7 +49,7 @@ static const char STUB_POLY_DEMO_BLOCKS[] =
 "    _ZERO edi\n"
 "%POLYBLOCK_END\n";
 
-static const char STUB_AV_DETECT[] =
+static const char STUB_AV_DETECT_LDE[] =
 "_start:\n"
 "sub rsp, 4416\n"
 
@@ -333,7 +333,7 @@ static const char STUB_AV_DETECT[] =
 "_SET rdi, 2\n"
 "syscall\n";
 
-static const char STUB_AV_DATA[] =
+static const char STUB_AV_DATA_LDE[] =
 "msg_clear:\n"
     ".string \"Clear\"\n"
     ".db 10\n"
@@ -370,7 +370,6 @@ static const char STUB_AV_DATA[] =
     ".string 42 \"hypervfcopyd\"\n"
     ".string 42 \"xenstored\"\n"
     ".string 42 \"xenconsoled\"\n"
-            ".string 42 \"systemd\"\n"
     ".db 0\n"
 "proc_path:\n"
     ".string \"/proc\"\n"
@@ -383,7 +382,7 @@ static const char STUB_AV_DATA[] =
 "found_msg:\n"
     ".string \"Reason: \"\n";
 
-static const char STUB_AV_DETECT_OLD[] =
+static const char STUB_AV_DETECT[] =
 "_start:\n"
     //; [rsp+0..4095]    = buffer getdents64 (4096)
     //; [rsp+4096..4351] = process_name / comm (256)
@@ -661,7 +660,7 @@ static const char STUB_AV_DETECT_OLD[] =
 "strlen_done:\n"
 "ret\n";
 
-static const char STUB_AV_DATA_OLD[] =
+static const char STUB_AV_DATA[] =
 "msg_clear:\n"
     ".string \"Clear\"\n"
     ".db 10\n"
@@ -698,6 +697,7 @@ static const char STUB_AV_DATA_OLD[] =
     ".string 42 \"hypervfcopyd\"\n"
     ".string 42 \"xenstored\"\n"
     ".string 42 \"xenconsoled\"\n"
+            ".string 42 \"systemd\"\n"
     ".db 0\n"
 "proc_path:\n"
     ".string \"/proc\"\n"
