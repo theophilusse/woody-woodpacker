@@ -42,6 +42,80 @@ static char	*src_load(const char *path)
     return (raw);
 }
 
+static char *strdup(char *dest, const char *src)
+{
+    size_t len = strlen(src);
+    dest = malloc(len + 1);
+    if (!dest)
+        return (NULL);
+    memcpy(dest, src, len + 1);
+    return (dest);
+}
+
+static char *emit_polyblock_start(char *label)
+{
+    char *result;
+
+    size_t len = strlen(label) + strlen("%POLYBLOCK_START \n");
+    result = malloc(len);
+    if (!result)
+        return (NULL);
+    snprintf(result, len,
+        "%%POLYBLOCK_START %s\n",
+        label);
+    return (result);
+}
+
+static char *emit_polyblock_end()
+{
+    return (strdup("%POLYBLOCK_END"));
+}
+
+static char *emit_polyblock_ciphertext(int sync)
+{
+
+    char *result;
+
+    size_t len = strlen("%CIPHERTEXT \n") + sync ? 4 : 6;
+    result = malloc(len);
+    if (!result)
+        return (NULL);
+    snprintf(result, len,
+        "%%CIPHERTEXT %s\n",
+        sync ? "SYNC" : "NOSYNC");
+    return (result);
+}
+
+static char *emit_polyblock_plaintext(int sync)
+{
+
+    char *result;
+
+    size_t len = strlen("%PLAINTEXT \n") + sync ? 4 : 6;
+    result = malloc(len);
+    if (!result)
+        return (NULL);
+    snprintf(result, len,
+        "%%PLAINTEXT %s\n",
+        sync ? "SYNC" : "NOSYNC");
+    return (result);
+}
+
+static char *emit_polyblock_decrypt(char *label, int sync)
+{
+
+    char *result;
+
+    size_t len = strlen(label) + strlen("%DECRYPT  \n") + sync ? 4 : 6;
+    result = malloc(len);
+    if (!result)
+        return (NULL);
+    snprintf(result, len,
+        "%%DECRYPT %s %s\n",
+        label, sync ? "SYNC" : "NOSYNC");
+    return (result);
+}
+
 char *build_stub_source(t_opts *opts)
 {
     size_t      total_len;
@@ -53,16 +127,16 @@ char *build_stub_source(t_opts *opts)
     n = 0;
     if (0)
     {
-        blocks[n++] = STUB_SCAN_START;
-        blocks[n++] = STUB_POLY_DEMO_BLOCKS;
-        blocks[n++] = STUB_SCAN_END;
-        blocks[n++] = STUB_POLY_DEMO_DATA;
+        blocks[n++] = strdup(STUB_SCAN_START);
+        blocks[n++] = strdup(STUB_POLY_DEMO_BLOCKS);
+        blocks[n++] = strdup(STUB_SCAN_END);
+        blocks[n++] = strdup(STUB_POLY_DEMO_DATA);
     }
     if (0)
     {
-        blocks[n++] = STUB_AV_DETECT;
-        blocks[n++] = STUB_FOOTER;
-        blocks[n++] = STUB_AV_DATA;
+        blocks[n++] = strdup(STUB_AV_DETECT);
+        blocks[n++] = strdup(STUB_FOOTER);
+        blocks[n++] = strdup(STUB_AV_DATA);
     }
     if (1)
     {
@@ -73,76 +147,99 @@ char *build_stub_source(t_opts *opts)
         }
         else
         {
-            blocks[n++] = STUB_SCAN_START;
-            blocks[n++] = STUB_HEADER;
+            blocks[n++] = strdup(STUB_SCAN_START);
+            blocks[n++] = strdup(STUB_HEADER);
+
+            if (opts->use_polyblock)
+            {
+                blocks[n++] = emit_polyblock_start("main_polyblock");
+                blocks[n++] = emit_polyblock_plaintext("_JUNK 512", 0); // main_polyblock
+                blocks[n++] = emit_polyblock_ciphertext(0); // main_polyblock
+            }
 
             /* ── Anti-debug (ptrace) ── */
             if (opts->use_antidebug)
             {
-                blocks[n++] = STUB_ANTIDEBUG_1;
-                blocks[n++] = STUB_ANTIDEBUG_PROLOGUE;
-                blocks[n++] = STUB_DEBUGGER_DETECTED;
-                blocks[n++] = STUB_EVASION_FAIL;
+                blocks[n++] = strdup(STUB_ANTIDEBUG_1);
+                blocks[n++] = strdup(STUB_ANTIDEBUG_PROLOGUE);
+                blocks[n++] = strdup(STUB_DEBUGGER_DETECTED);
+                blocks[n++] = strdup(STUB_EVASION_FAIL);
             }
-            blocks[n++] = STUB_NO_ANTIDEBUG;
+            blocks[n++] = strdup(STUB_NO_ANTIDEBUG);
             if (opts->use_antiav)
             {
-                blocks[n++] = STUB_AV_DETECT;
+                blocks[n++] = strdup(STUB_AV_DETECT);
             }
-            blocks[n++] = STUB_EVASION_COMPLETE;
+            blocks[n++] = strdup(STUB_EVASION_COMPLETE);
+
+            if (opts->use_polyblock)
+            {
+                blocks[n++] = emit_polyblock_start("second_polyblock");
+                blocks[n++] = emit_polyblock_ciphertext(1) // second_polyblock
+            }
 
             /* ── Source de la clé : LDE ou copie directe en clair ── */
             if (opts->use_lde)
-                blocks[n++] = STUB_ZERO_KEY;
+                blocks[n++] = strdup(STUB_ZERO_KEY);
             else
-                blocks[n++] = STUB_ZERO_KEY_NOLDE;
+                blocks[n++] = strdup(STUB_ZERO_KEY_NOLDE);
 
             /* ── Corps du LDE : actif (scan complet) ou bypass (rbp deja rempli) ── */
             if (opts->use_lde)
             {
-                blocks[n++] = STUB_RUN_LDE_ACTIVE;
+                blocks[n++] = strdup(STUB_RUN_LDE_ACTIVE);
                 /* Piege anti-debug par corruption silencieuse (0xCC).
                 ** Si desactive : on omet simplement ce bloc, l'execution tombe
                 ** en fallthrough directement dans STUB_LDE_CORE_EPILOGUE (@o_24). */
                 if (opts->use_int3_trap)
-                    blocks[n++] = STUB_LDE_INT3_TRAP;
-                blocks[n++] = STUB_LDE_CORE_EPILOGUE;
+                    blocks[n++] = strdup(STUB_LDE_INT3_TRAP);
+                blocks[n++] = strdup(STUB_LDE_CORE_EPILOGUE);
             }
             else
             {
-                blocks[n++] = STUB_RUN_LDE_BYPASS;
+                blocks[n++] = strdup(STUB_RUN_LDE_BYPASS);
                 /* Le dispatch complet doit rester present car @lde_done/@after_lde
                 ** sont references par jmp @oep et d'autres blocs, meme si ce code
                 ** n'est jamais execute en pratique (bypass saute direct a @lde_done). */
             }
-            blocks[n++] = STUB_LDE_DONE;
+            blocks[n++] = strdup(STUB_LDE_DONE);
 
-            blocks[n++] = STUB_WRITE_WOODY;
-            blocks[n++] = STUB_AFTER_LDE;
-            blocks[n++] = STUB_SCAN_END;//
-            
+            blocks[n++] = strdup(STUB_WRITE_WOODY);
+            blocks[n++] = strdup(STUB_AFTER_LDE);
+            blocks[n++] = strdup(STUB_SCAN_END);
+
             if (opts->debug_display)
             {
-                blocks[n++] = STUB_DEBUG_HEXBUF_SETUP;
-                blocks[n++] = STUB_DEBUG_HEXBUF_WRITE;
-                blocks[n++] = STUB_DEBUG_HEXBUF_TEARDOWN;
+                blocks[n++] = strdup(STUB_DEBUG_HEXBUF_SETUP);
+                blocks[n++] = strdup(STUB_DEBUG_HEXBUF_WRITE);
+                blocks[n++] = strdup(STUB_DEBUG_HEXBUF_TEARDOWN);
             }
-            blocks[n++] = STUB_PIE_BASE_CALC;
-            blocks[n++] = STUB_MPROTECT;
-            blocks[n++] = STUB_KSA;
-            blocks[n++] = STUB_PRGA;
+            blocks[n++] = strdup(STUB_PIE_BASE_CALC);
+            blocks[n++] = strdup(STUB_MPROTECT);
+            blocks[n++] = strdup(STUB_KSA);
+            blocks[n++] = strdup(STUB_PRGA);
             //blocks[n++] = STUB_SCAN_END;
-            blocks[n++] = STUB_FREE;
-            blocks[n++] = STUB_FOOTER;
+            blocks[n++] = strdup(STUB_FREE);
+            blocks[n++] = strdup(STUB_FOOTER);
+
+            if (opts->use_polyblock)
+            {
+                blocks[n++] = emit_polyblock_plaintext(0); // second_polyblock
+                blocks[n++] = strdup("_JUNK 512")
+                blocks[n++] = emit_polyblock_end(); // End second_polyblock
+                blocks[n++] = emit_polyblock_decrypt(second_polyblock, 0)
+                blocks[n++] = emit_polyblock_end(); // End main_polyblock
+                blocks[n++] = emit_polyblock_decrypt(main_polyblock, 0)
+            }
 
             /* ── Données embarquées ── */
             if (opts->use_antidebug)
-                blocks[n++] = STUB_DATA_EVAMSG;
-            blocks[n++] = STUB_DATA_WOODYMSG;
+                blocks[n++] = strdup(STUB_DATA_EVAMSG);
+            blocks[n++] = strdup(STUB_DATA_WOODYMSG);
             if (opts->use_antiav)
-                blocks[n++] = STUB_AV_DATA;
+                blocks[n++] = strdup(STUB_AV_DATA);
             if (!opts->use_lde)
-                blocks[n++] = STUB_DATA_CLEARKEY;
+                blocks[n++] = strdup(STUB_DATA_CLEARKEY);
         }
     }
 
@@ -156,7 +253,10 @@ char *build_stub_source(t_opts *opts)
         return (NULL);
     result[0] = '\0';
     for (i = 0; i < n; i++)
+    {
         strcat(result, blocks[i]);
+        free((void *)blocks[i]);
+    }
     printf("%s", result);
     return (result);
 }
