@@ -175,7 +175,7 @@ char *build_stub_source(t_opts *opts)
             if (opts->use_polyblock)
             {
                 blocks[n++] = emit_polyblock_start("second_polyblock");
-                blocks[n++] = emit_polyblock_ciphertext(1) // second_polyblock
+                blocks[n++] = emit_polyblock_ciphertext(1); // second_polyblock
             }
 
             /* ── Source de la clé : LDE ou copie directe en clair ── */
@@ -225,11 +225,11 @@ char *build_stub_source(t_opts *opts)
             if (opts->use_polyblock)
             {
                 blocks[n++] = emit_polyblock_plaintext(0); // second_polyblock
-                blocks[n++] = strdup("_JUNK 512")
+                blocks[n++] = strdup("_JUNK 512");
                 blocks[n++] = emit_polyblock_end(); // End second_polyblock
-                blocks[n++] = emit_polyblock_decrypt(second_polyblock, 0)
+                blocks[n++] = emit_polyblock_decrypt("second_polyblock", 0)
                 blocks[n++] = emit_polyblock_end(); // End main_polyblock
-                blocks[n++] = emit_polyblock_decrypt(main_polyblock, 0)
+                blocks[n++] = emit_polyblock_decrypt("main_polyblock", 0)
             }
 
             /* ── Données embarquées ── */
