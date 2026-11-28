@@ -42,7 +42,7 @@ static char	*src_load(const char *path)
     return (raw);
 }
 
-static char *strdup(char *dest, const char *src)
+static char *strdup(const char *src)
 {
     size_t len = strlen(src);
     dest = malloc(len + 1);
