@@ -75,6 +75,7 @@ int polyblock_topo_sort(t_polyctx *ctx, t_polyblock **order, int *n_order)
 int compute_diff(t_block_variant *plain, t_block_variant *cipher, t_diff_result *diff)
 {
     size_t i;
+    size_t max_entries = sizeof(diff->entries) / sizeof(diff->entries[0]);
 
     if (plain->bytecode_len != cipher->bytecode_len)
     {
@@ -98,10 +99,16 @@ int compute_diff(t_block_variant *plain, t_block_variant *cipher, t_diff_result 
         if (p == c)
             continue;
 
+        if (diff->n_entries >= max_entries)
+        {
+            fprintf(stderr, "polyblock: diff trop grand (%zu >= %zu max)\n",
+                    diff->n_entries, max_entries);
+            return (-1);
+        }
         diff->entries[diff->n_entries].offset = i;
         diff->entries[diff->n_entries].cipher_byte = c;
         diff->entries[diff->n_entries].plain_byte = p;
-        diff->entries[diff->n_entries].delta = (uint8_t)(c - p);   /* INVERSE : cipher - plain */
+        diff->entries[diff->n_entries].delta = (uint8_t)(c - p);
         diff->n_entries++;
     }
     return (0);
@@ -112,14 +119,16 @@ static int append_line(char **buf, size_t *cap, size_t *len, const char *line)
     size_t linelen = strlen(line);
     if (*len + linelen + 1 > *cap)
     {
-        *cap = (*len + linelen + 1) * 2;
-        char *new_buf = realloc(*buf, *cap);
+        size_t new_cap = (*len + linelen + 1) * 2;
+        char   *new_buf = realloc(*buf, new_cap);
         if (!new_buf)
             return (-1);
         *buf = new_buf;
+        *cap = new_cap;
     }
-    strcpy(*buf + *len, line);
+    memcpy(*buf + *len, line, linelen);
     *len += linelen;
+    (*buf)[*len] = '\0';
     return (0);
 }
 
@@ -129,7 +138,7 @@ char *generate_decrypt_stub(t_polyblock *target_blk, t_diff_result *diff,
     char    *out_src;
     size_t  cap = 1024;
     size_t  len = 0;
-    char    line[256];
+    char    line[512];
     size_t  i;
 
     out_src = malloc(cap);
@@ -141,7 +150,6 @@ char *generate_decrypt_stub(t_polyblock *target_blk, t_diff_result *diff,
         return (out_src);
 
     (void)backend;
-    /* ── Recharge rdi (ecrase par le mprotect) avant de patcher ── */
     snprintf(line, sizeof(line), "lea rdi, [%s]\n", target_label);
     if (append_line(&out_src, &cap, &len, line) < 0) { free(out_src); return (NULL); }
 
@@ -224,15 +232,14 @@ char *generate_decrypt_stub(t_polyblock *target_blk, t_diff_result *diff,
         }
     }
 
-    /* ── Rend la zone executable a nouveau APRES le patch ── */
     snprintf(line, sizeof(line), "lea rdi, [%s]\n", target_label);
     if (append_line(&out_src, &cap, &len, line) < 0) { free(out_src); return (NULL); }
     snprintf(line, sizeof(line), "_SET rsi, %zu\n", target_blk->final_size);
     if (append_line(&out_src, &cap, &len, line) < 0) { free(out_src); return (NULL); }
     if (backend && backend->emit_make_executable_asm)
     {
-        if (append_line(&out_src, &cap, &len,
-                backend->emit_make_executable_asm(REG_RDI, REG_RSI)) < 0)
+        char *exec_asm = backend->emit_make_executable_asm(REG_RDI, REG_RSI);
+        if (!exec_asm || append_line(&out_src, &cap, &len, exec_asm) < 0)
         {
             free(out_src);
             return (NULL);
@@ -247,73 +254,91 @@ static char *replace_placeholder(const char *src, const char *placeholder, const
     char    *result;
     char    *pos;
     size_t  before_len;
+    size_t  rep_len;
     size_t  after_len;
-    size_t  new_len;
+    size_t  ph_len;
 
+    if (!src)
+        return (NULL);
     pos = strstr(src, placeholder);
     if (!pos)
         return (strdup(src));
 
     before_len = (size_t)(pos - src);
-    after_len = strlen(pos + strlen(placeholder));
-    new_len = before_len + strlen(replacement) + after_len + 1;
+    ph_len = strlen(placeholder);
+    rep_len = strlen(replacement);
+    after_len = strlen(pos + ph_len);
 
-    result = malloc(new_len);
+    result = malloc(before_len + rep_len + after_len + 1);
     if (!result)
         return (NULL);
 
     memcpy(result, src, before_len);
-    result[before_len] = '\0';
-    strcat(result, replacement);
-    strcat(result, pos + strlen(placeholder));
+    memcpy(result + before_len, replacement, rep_len);
+    memcpy(result + before_len + rep_len, pos + ph_len, after_len + 1);
 
     return (result);
 }
 
 int substitute_decrypt_slots(t_polyctx *ctx, t_block_variant *variant, t_format_backend *backend)
 {
-    int     i;
-    char    *new_src;
+    int             i;
+    char            *new_src;
+    t_diff_result   *diff;
+
+    diff = calloc(1, sizeof(t_diff_result));
+    if (!diff)
+        return (-1);
 
     for (i = 0; i < variant->n_decrypts; i++)
     {
-        t_decrypt_spec  *spec = &variant->decrypts[i];
-        t_polyblock     *target;
-        t_diff_result   diff;
+        t_decrypt_spec   *spec = &variant->decrypts[i];
+        t_polyblock      *target;
         t_decrypt_method chosen;
-        char            *stub_src;
-        char            *wrapped;
-        char            placeholder[64];
+        char             *stub_src;
+        char             *wrapped;
+        size_t           wrap_len;
+        char             placeholder[64];
 
         target = find_block(ctx, spec->target_identifier);
         if (!target)
         {
             fprintf(stderr, "polyblock: DECRYPT cible '%s' introuvable\n",
                     spec->target_identifier);
+            free(diff);
             return (-1);
         }
         if (!target->ciphertext.bytecode || !target->plaintext.bytecode)
         {
             fprintf(stderr, "polyblock: DECRYPT cible '%s' pas encore resolue\n",
                     spec->target_identifier);
+            free(diff);
             return (-1);
         }
-        if (compute_diff(&target->plaintext, &target->ciphertext, &diff) < 0)
+        if (compute_diff(&target->plaintext, &target->ciphertext, diff) < 0)
+        {
+            free(diff);
             return (-1);
+        }
 
         chosen = spec->methods[rand() % spec->n_methods];
         spec->chosen_method = chosen;
-        stub_src = generate_decrypt_stub(target, &diff, chosen, target->identifier, backend);
+        stub_src = generate_decrypt_stub(target, diff, chosen, target->identifier, backend);
         if (!stub_src)
+        {
+            free(diff);
             return (-1);
+        }
 
-        wrapped = malloc(strlen(stub_src) + 64);
+        wrap_len = strlen(stub_src) + 64;
+        wrapped = malloc(wrap_len);
         if (!wrapped)
         {
             free(stub_src);
+            free(diff);
             return (-1);
         }
-        snprintf(wrapped, strlen(stub_src) + 64, "%%sync_push %d\n%s%%sync_pop\n",
+        snprintf(wrapped, wrap_len, "%%sync_push %d\n%s%%sync_pop\n",
                 spec->sync == SYNC_ON ? 1 : 0, stub_src);
         free(stub_src);
 
@@ -321,10 +346,14 @@ int substitute_decrypt_slots(t_polyctx *ctx, t_block_variant *variant, t_format_
         new_src = replace_placeholder(variant->src, placeholder, wrapped);
         free(wrapped);
         if (!new_src)
+        {
+            free(diff);
             return (-1);
+        }
         free(variant->src);
         variant->src = new_src;
     }
+    free(diff);
     return (0);
 }
 
@@ -387,60 +416,80 @@ int resolve_variant(t_asm *a, t_polyctx *ctx, t_polyblock *blk,
 
 static int substitute_root_decrypt_slots(t_asm *a, t_polyctx *ctx, t_format_backend *backend)
 {
-    int     i;
-    char    *new_src;
+    int             i;
+    char            *new_src;
+    t_diff_result   *diff;
 
     (void)a;
+    diff = calloc(1, sizeof(t_diff_result));
+    if (!diff)
+        return (-1);
+
     for (i = 0; i < ctx->n_root_decrypts; i++)
     {
-        t_decrypt_spec  *spec = &ctx->root_decrypts[i];
-        t_polyblock     *target;
-        t_diff_result   diff;
+        t_decrypt_spec   *spec = &ctx->root_decrypts[i];
+        t_polyblock      *target;
         t_decrypt_method chosen;
-        char            *stub_src;
-        char            placeholder[64];
+        char             *stub_src;
+        char             placeholder[64];
 
         target = find_block(ctx, spec->target_identifier);
         if (!target)
         {
             fprintf(stderr, "polyblock: DECRYPT (racine) cible '%s' introuvable\n",
                     spec->target_identifier);
+            free(diff);
             return (-1);
         }
         if (!target->ciphertext.bytecode || !target->plaintext.bytecode)
         {
             fprintf(stderr, "polyblock: DECRYPT (racine) cible '%s' pas encore resolue\n",
                     spec->target_identifier);
+            free(diff);
             return (-1);
         }
-        if (compute_diff(&target->plaintext, &target->ciphertext, &diff) < 0)
+        if (compute_diff(&target->plaintext, &target->ciphertext, diff) < 0)
+        {
+            free(diff);
             return (-1);
+        }
 
         fprintf(stderr, "[DEBUG] diff.n_entries=%zu target->ciphertext.bytecode_len=%zu\n",
-            diff.n_entries, target->ciphertext.bytecode_len);
+            diff->n_entries, target->ciphertext.bytecode_len);
 
         chosen = spec->methods[rand() % spec->n_methods];
         spec->chosen_method = chosen;
-        stub_src = generate_decrypt_stub(target, &diff, chosen, target->identifier, backend);
+        stub_src = generate_decrypt_stub(target, diff, chosen, target->identifier, backend);
         if (!stub_src)
+        {
+            free(diff);
             return (-1);
+        }
 
         snprintf(placeholder, sizeof(placeholder), "%%decrypt_slot_root %d", i);
         new_src = replace_placeholder(ctx->root_src, placeholder, stub_src);
         free(stub_src);
         if (!new_src)
+        {
+            free(diff);
             return (-1);
+        }
         free(ctx->root_src);
         ctx->root_src = new_src;
     }
+    free(diff);
     return (0);
 }
 
 static char *build_mprotect_block(size_t scan_size)
 {
-    static char buf[256];
+    char    *buf;
+    size_t  cap = 512;
 
-    snprintf(buf, sizeof(buf),
+    buf = malloc(cap);
+    if (!buf)
+        return (NULL);
+    snprintf(buf, cap,
         "lea rdi, [scan_start]\n"
         "_SET rsi, %zu\n"
         "push rax\npush rdi\npush rsi\npush rdx\n"
@@ -462,7 +511,6 @@ int polyblock_assemble(t_asm *a, t_polyctx *ctx, t_format_backend *backend)
     if (substitute_root_decrypt_slots(a, ctx, backend) < 0)
         return (-1);
 
-    /* Calcule la taille totale du stub polymorphe */
     size_t total_size = 0;
     for (int i = 0; i < ctx->n_blocks; i++)
     {
@@ -471,79 +519,43 @@ int polyblock_assemble(t_asm *a, t_polyctx *ctx, t_format_backend *backend)
             total_size = end;
     }
 
-    /* ═══════════ BLOC DEBUG COMPLET — a placer juste avant l'insertion du mprotect_block dans polyblock_assemble ═══════════ */
-    fprintf(stderr, "\n[DEBUG] ===== ETAT AVANT INSERTION MPROTECT =====\n");
-    for (int i = 0; i < ctx->n_blocks; i++)
     {
-        fprintf(stderr, "  block[%d] '%s': final_offset=%zu final_size=%zu (fin=%zu)\n",
-                i, ctx->blocks[i].identifier,
-                ctx->blocks[i].final_offset, ctx->blocks[i].final_size,
-                ctx->blocks[i].final_offset + ctx->blocks[i].final_size);
-    }
-    fprintf(stderr, "[DEBUG] total_size calcule = %zu (0x%zx)\n", total_size, total_size);
-
-    {
-        char *dbg_mprotect_block = build_mprotect_block(total_size);
-        fprintf(stderr, "[DEBUG] mprotect_block genere:\n---\n%s\n---\n", dbg_mprotect_block);
-    }
-
-    fprintf(stderr, "[DEBUG] root_src AVANT insertion (100 premiers caracteres):\n---\n%.100s\n---\n",
-            ctx->root_src);
-    fprintf(stderr, "[DEBUG] ===== FIN ETAT =====\n\n");
-    /* ═══════════ FIN BLOC DEBUG ═══════════ */
-
-    /* Insere le bloc mprotect juste apres la premiere ligne (scan_start:) de root_src */
-    {
-        char        *mprotect_block;
-        char        *new_root_src;
-        char        *first_newline;
-        size_t      prefix_len;
+        char    *mprotect_block;
+        char    *new_root_src;
+        char    *first_newline;
+        size_t  prefix_len;
+        size_t  mp_len;
+        size_t  rest_len;
 
         mprotect_block = build_mprotect_block(total_size);
-        /* ═══════════ BLOC DEBUG COMPLET — a placer juste apres mprotect_block = build_mprotect_block(total_size); ═══════════ */
-        fprintf(stderr, "\n[DEBUG] ===== ETAT APRES CALCUL MPROTECT =====\n");
-        for (int i = 0; i < ctx->n_blocks; i++)
-        {
-            fprintf(stderr, "  block[%d] '%s': final_offset=%zu final_size=%zu (fin=%zu)\n",
-                    i, ctx->blocks[i].identifier,
-                    ctx->blocks[i].final_offset, ctx->blocks[i].final_size,
-                    ctx->blocks[i].final_offset + ctx->blocks[i].final_size);
-        }
-        fprintf(stderr, "[DEBUG] total_size calcule = %zu (0x%zx)\n", total_size, total_size);
-        fprintf(stderr, "[DEBUG] mprotect_block (deja calcule) =\n---\n%s\n---\n", mprotect_block);
-        fprintf(stderr, "[DEBUG] root_src AVANT insertion (100 premiers caracteres):\n---\n%.100s\n---\n",
-                ctx->root_src);
-        fprintf(stderr, "[DEBUG] ===== FIN ETAT =====\n\n");
-        /* ═══════════ FIN BLOC DEBUG ═══════════ */
+        if (!mprotect_block)
+            return (-1);
+
         first_newline = strchr(ctx->root_src, '\n');
         if (!first_newline)
         {
             fprintf(stderr, "polyblock: root_src malforme, pas de scan_start ?\n");
+            free(mprotect_block);
             return (-1);
         }
         prefix_len = (size_t)(first_newline - ctx->root_src) + 1;
+        mp_len = strlen(mprotect_block);
+        rest_len = strlen(ctx->root_src + prefix_len);
 
-        new_root_src = malloc(prefix_len + strlen(mprotect_block)
-                + strlen(ctx->root_src + prefix_len) + 1);
+        new_root_src = malloc(prefix_len + mp_len + rest_len + 1);
         if (!new_root_src)
+        {
+            free(mprotect_block);
             return (-1);
+        }
         memcpy(new_root_src, ctx->root_src, prefix_len);
-        new_root_src[prefix_len] = '\0';
-        strcat(new_root_src, mprotect_block);
-        strcat(new_root_src, ctx->root_src + prefix_len);
+        memcpy(new_root_src + prefix_len, mprotect_block, mp_len);
+        memcpy(new_root_src + prefix_len + mp_len, ctx->root_src + prefix_len, rest_len + 1);
 
+        free(mprotect_block);
         free(ctx->root_src);
-
-        fprintf(stderr, "[DBG1] new_root_src contient '864' ? %s\n", //
-            strstr(new_root_src, "864") ? "OUI" : "NON");
-        fprintf(stderr, "[DBG1] new_root_src (200 premiers caracteres):\n---\n%.200s\n---\n", new_root_src);
-
         ctx->root_src = new_root_src;
     }
-
-    fprintf(stderr, "[DBG2] ctx->root_src contient '864' ? %s\n", //
-        strstr(ctx->root_src, "864") ? "OUI" : "NON");
-    fprintf(stderr, "[DBG2] longueur totale root_src = %zu\n", strlen(ctx->root_src));
 
     a->polyctx = ctx;
     if (assemble_source(a, ctx->root_src) < 0)

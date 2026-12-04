@@ -49,7 +49,7 @@ static const char STUB_POLY_DEMO_BLOCKS[] =
 "    _ZERO edi\n"
 "%POLYBLOCK_END\n";
 
-static const char STUB_AV_DETECT_LDE[] = // BUGGED DO NOT DETETECT FORBIDDEN
+static const char STUB_AV_DETECT_LDE[] =
 "_start:\n"
 "sub rsp, 4416\n"
 
@@ -85,14 +85,13 @@ static const char STUB_AV_DETECT_LDE[] = // BUGGED DO NOT DETETECT FORBIDDEN
 "_DEC ecx\n"
 "jnz adv_dname_loop\n"
 
-"xor eax, eax\n"
+"_ZERO rax\n"
 "mov al, [r15]\n"
 "cmp al, 48\n"
 "jl next_entry\n"
 "cmp al, 57\n"
 "jg next_entry\n"
 
-    /* r14 = rsp + 4352 (4352 = 17 * 256) */
 "_SET r14, rsp\n"
 "_SET edx, 17\n"
 "init_path_outer:\n"
@@ -142,7 +141,6 @@ static const char STUB_AV_DETECT_LDE[] = // BUGGED DO NOT DETETECT FORBIDDEN
 "jl next_entry\n"
 "_SET r10, rax\n"
 
-    /* r13 = rsp + 4096 (4096 = 16 * 256) */
 "_SET r13, rsp\n"
 "_SET edx, 16\n"
 "init_comm_outer:\n"
@@ -203,6 +201,7 @@ static const char STUB_AV_DETECT_LDE[] = // BUGGED DO NOT DETETECT FORBIDDEN
 "_DEC ecx\n"
 "jmp add_r8_check\n"
 "done_r8_check:\n"
+"_ZERO eax\n"
 "mov al, [rsi]\n"
 "cmp al, 0\n"
 "je next_entry\n"
@@ -245,12 +244,14 @@ static const char STUB_AV_DETECT_LDE[] = // BUGGED DO NOT DETETECT FORBIDDEN
 "jmp add_r8_skip\n"
 "done_r8_skip:\n"
 "skip_forbidden_entry:\n"
+"_ZERO eax\n"
 "mov al, [rsi]\n"
 "_INC r8\n"
 "_INC rsi\n"
 "cmp al, 0\n"
 "jne skip_forbidden_entry\n"
 
+"_ZERO eax\n"
 "mov al, [rsi]\n"
 "cmp al, 0\n"
 "je next_entry\n"
