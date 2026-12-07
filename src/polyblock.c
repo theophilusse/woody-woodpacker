@@ -238,7 +238,7 @@ char *generate_decrypt_stub(t_polyblock *target_blk, t_diff_result *diff,
     if (append_line(&out_src, &cap, &len, line) < 0) { free(out_src); return (NULL); }
     if (backend && backend->emit_make_executable_asm)
     {
-        char *exec_asm = backend->emit_make_executable_asm(REG_RDI, REG_RSI);
+        const char *exec_asm = backend->emit_make_executable_asm(REG_RDI, REG_RSI);
         if (!exec_asm || append_line(&out_src, &cap, &len, exec_asm) < 0)
         {
             free(out_src);

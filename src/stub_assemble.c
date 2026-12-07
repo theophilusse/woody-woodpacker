@@ -79,7 +79,7 @@ static char *emit_polyblock_ciphertext(int sync)
 
     char *result;
 
-    size_t len = strlen("%CIPHERTEXT \n") + sync ? 4 : 6;
+    size_t len = strlen("%CIPHERTEXT \n") + (sync ? 4 : 6) + 1;
     result = malloc(len);
     if (!result)
         return (NULL);
@@ -94,7 +94,7 @@ static char *emit_polyblock_plaintext(int sync)
 
     char *result;
 
-    size_t len = strlen("%PLAINTEXT \n") + sync ? 4 : 6;
+    size_t len = strlen("%PLAINTEXT \n") + (sync ? 4 : 6) + 1;
     result = malloc(len);
     if (!result)
         return (NULL);
@@ -109,7 +109,7 @@ static char *emit_polyblock_decrypt(char *label, int sync)
 
     char *result;
 
-    size_t len = strlen(label) + strlen("%DECRYPT  \n") + sync ? 4 : 6;
+    size_t len = strlen(label) + strlen("%DECRYPT  \n") + (sync ? 4 : 6) + 1;
     result = malloc(len);
     if (!result)
         return (NULL);
