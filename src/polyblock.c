@@ -286,7 +286,7 @@ int substitute_decrypt_slots(t_polyctx *ctx, t_block_variant *variant, t_format_
     char            *new_src;
     t_diff_result   *diff;
 
-    diff = calloc(1, sizeof(t_diff_result));
+    diff = malloc(sizeof(*diff));
     if (!diff)
         return (-1);
 
@@ -421,7 +421,7 @@ static int substitute_root_decrypt_slots(t_asm *a, t_polyctx *ctx, t_format_back
     t_diff_result   *diff;
 
     (void)a;
-    diff = calloc(1, sizeof(t_diff_result));
+    diff = malloc(sizeof(*diff));
     if (!diff)
         return (-1);
 
