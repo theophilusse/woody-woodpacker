@@ -123,7 +123,7 @@ char *build_stub_source(t_opts *opts)
 {
     size_t      total_len;
     char        *result;
-    const char  *blocks[32];
+    const char  *blocks[64];
     int         n;
     int         i;
 
