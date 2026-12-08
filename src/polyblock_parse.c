@@ -76,7 +76,8 @@ static void extract_id(const char *line, const char *keyword, char *out)
     p += strlen(keyword);
     while (*p == ' ' || *p == '\t')
         p++;
-    while (*p && *p != ' ' && *p != '\t' && *p != '\n' && i < MAX_POLYBLOCK_NAME - 1)
+    while (*p && *p != ' ' && *p != '\t' && *p != '\r' && *p != '\n'
+            && *p != '%' && i < MAX_POLYBLOCK_NAME - 1)
         out[i++] = *p++;
     out[i] = '\0';
 }
@@ -217,11 +218,11 @@ static int fill_decrypt_spec(t_decrypt_spec *spec, const char *line,
 
     if (spec->n_methods == 0)
     {
-        if (allow_default_methods && MAX_DECRYPT_METHODS >= 4)
+        if (MAX_DECRYPT_METHODS >= 4)
         {
-            spec->methods[0] = METHOD_ADD;
-            spec->methods[1] = METHOD_SUB;
-            spec->methods[2] = METHOD_XOR;
+            spec->methods[0] = METHOD_XOR;
+            spec->methods[1] = METHOD_ADD;
+            spec->methods[2] = METHOD_SUB;
             spec->methods[3] = METHOD_MOV;
             spec->n_methods = 4;
         }
@@ -233,7 +234,6 @@ static int fill_decrypt_spec(t_decrypt_spec *spec, const char *line,
             return (-1);
         }
     }
-
     if (breakpoints_part[0])
     {
         tok = strtok(breakpoints_part, ", \t");
