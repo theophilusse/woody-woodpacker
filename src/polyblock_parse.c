@@ -141,7 +141,7 @@ static t_decrypt_method method_from_str(const char *s)
 
 /* Parse les methodes et breakpoints d'une directive DECRYPT entierement sur la heap */
 static int fill_decrypt_spec(t_decrypt_spec *spec, const char *line,
-        const char *target_id, int allow_default_methods)
+        const char *target_id)
 {
     const char  *p;
     char        *rest;
@@ -284,7 +284,7 @@ static int parse_decrypt_directive(t_polyctx *ctx, t_polyblock *blk,
         return (-1);
     }
     spec = &variant->decrypts[variant->n_decrypts++];
-    if (fill_decrypt_spec(spec, line, target_id, 0) < 0)
+    if (fill_decrypt_spec(spec, line, target_id) < 0)
     {
         variant->n_decrypts--;
         return (-1);
@@ -309,7 +309,7 @@ static int parse_decrypt_directive_root(t_polyctx *ctx, const char *line)
         return (-1);
     }
     spec = &ctx->root_decrypts[ctx->n_root_decrypts++];
-    if (fill_decrypt_spec(spec, line, target_id, 1) < 0)
+    if (fill_decrypt_spec(spec, line, target_id) < 0)
     {
         ctx->n_root_decrypts--;
         return (-1);
