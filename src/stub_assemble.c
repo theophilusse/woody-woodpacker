@@ -71,7 +71,7 @@ static char *emit_polyblock_start(char *label)
 
 static char *emit_polyblock_end()
 {
-    return (strdup("%POLYBLOCK_END"));
+    return (strdup("%POLYBLOCK_END\n"));
 }
 
 static char *emit_polyblock_ciphertext(int sync)
