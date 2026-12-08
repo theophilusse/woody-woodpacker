@@ -7,9 +7,6 @@
 # include "polyblock.h"
 # include "woody.h"
 
-#define MAX_LABELS 512
-#define MAX_FIXUPS 512
-
 typedef struct s_polyctx t_polyctx;
 
 typedef struct
@@ -36,25 +33,31 @@ typedef struct s_asm
 {
 	t_asm_result    *out;
 	t_crypto_ctx    *crypto;
-	t_lbl           labels[MAX_LABELS];
+	t_lbl           *labels;
 	int             nlabels;
-	t_fix           fixups[MAX_FIXUPS];
+	int             cap_labels;
+	t_fix           *fixups;
 	int             nfixups;
+	int             cap_fixups;
 	size_t			key_index;
 	size_t          label_base_offset;
 	t_polyctx       *polyctx;          /* contexte polyblock global, NULL si stub principal */
-    int             current_variant_is_cipher;
+	int             current_variant_is_cipher;
 	int				key_sync_enabled;
 	int saved_sync_stack[16];
 	int sync_stack_depth;
 }	t_asm;
 
-# define MAX_BIT_LOG 4096
+typedef struct s_bit_log_entry
+{
+	size_t	off;
+	int		bit;
+	char	name[32];
+}	t_bit_log_entry;
 
-extern int g_bit_log_len;
-extern size_t g_bit_log_off[MAX_BIT_LOG];
-extern int g_bit_log[MAX_BIT_LOG];
-extern char g_bit_log_name[MAX_BIT_LOG][32];
+extern t_bit_log_entry	*g_bit_log_entries;
+extern int				g_bit_log_len;
+extern int				g_bit_log_cap;
 
 int asm_build(const char *src, t_crypto_ctx *crypto, t_asm_result *out, t_opts *opts, t_format_backend *backend);
 int	ainstr(t_asm *a, char toks[][64], int n);
@@ -62,5 +65,9 @@ void deflabel(t_asm *a, const char *name);
 void addfixup(t_asm *a, const char *name, size_t off, size_t end, int is_rel8);
 int assemble_source(t_asm *a, const char *src);
 const char *reg_name(t_reg r, int size);
+int asm_ensure_label_cap(t_asm *a, int needed);
+int asm_ensure_fixup_cap(t_asm *a, int needed);
+int bit_log_push(size_t off, int bit, const char *name);
+void bit_log_reset(void);
 
 #endif
